@@ -79,7 +79,7 @@ rojo build default.project.json -o TuteliqSafety.rbxm
 | `actions.log` | boolean | `true` | Log detections to output |
 | `muteDurationSeconds` | number | `60` | Mute duration in seconds |
 | `webhookUrl` | string | `nil` | Webhook URL for external alerts |
-| `getPlayerAge` | function | `nil` | `function(player): number?` returning a player's age when your game knows it |
+| `getPlayerAge` | function | `nil` | `function(player): (number?, string?)` returning a player's age when your game knows it, and optionally how it is known |
 | `batchSize` | number | `25` | Items sent per batch request (1 to 50) |
 | `batchFlushIntervalSeconds` | number | `5` | Longest wait before a batch is sent |
 | `httpBudgetPerMinute` | number | `400` | Most API requests the module makes per minute |
@@ -105,11 +105,13 @@ Muting sets the `TuteliqMuted` attribute on the player for `muteDurationSeconds`
 
 Grooming is analysed as conversations between two players. When `getPlayerAge` returns ages, each player is sent as a child or an adult with their age, which makes the analysis more accurate and lets a grooming detection mute the adult it is attributed to. Without ages, a grooming detection alerts with both players in `participants` and mutes nobody.
 
+`getPlayerAge` may also return how the age is known: `"verified"`, `"estimated"`, `"self_declared"` or `"unknown"`. Only an age of 18 or more that is verified, or returned with no source, is taken as showing that the player is an adult. An age under 18 is always used. Any other value is left out.
+
 ```lua
 TuteliqSafety.start({
     apiKey = "tq_live_YOUR_API_KEY_HERE",
     getPlayerAge = function(player)
-        return player:GetAttribute("VerifiedAge") -- nil when unknown
+        return player:GetAttribute("VerifiedAge"), "verified" -- nil when unknown
     end,
 })
 ```

@@ -211,6 +211,7 @@ local function analyseConversation(channel: string, sender: Player, partnerId: n
 		local context: { [string]: any } = { platform = "Roblox" }
 		if conversation.childAge then
 			context.child_age = conversation.childAge
+			context.child_age_source = conversation.childAgeSource
 		end
 		local response = httpClient:analyzeGrooming(conversation.messages, context)
 		if response.success and response.body then
@@ -219,16 +220,20 @@ local function analyseConversation(channel: string, sender: Player, partnerId: n
 	end)
 end
 
-local function ageOf(player: Player): number?
+local AGE_SOURCES = { verified = true, estimated = true, self_declared = true, unknown = true }
+
+--- The player's age and how it is known, where the game says. A source comes
+--- only with an age, and one the API does not know is left out.
+local function ageOf(player: Player): (number?, Types.AgeSource?)
 	local config = _config :: Types.Config
 	if not config.getPlayerAge then
-		return nil
+		return nil, nil
 	end
-	local ok, age = pcall(config.getPlayerAge, player)
-	if ok and type(age) == "number" then
-		return age
+	local ok, age, source = pcall(config.getPlayerAge, player)
+	if not ok or type(age) ~= "number" then
+		return nil, nil
 	end
-	return nil
+	return age, if type(source) == "string" and AGE_SOURCES[source] then source :: Types.AgeSource else nil
 end
 
 --- A whisper is its own channel; everything else is the server's channel.
@@ -255,10 +260,12 @@ local function onPlayerChatted(player: Player, message: string, recipient: Playe
 	-- 1. Grooming: analyse the sender's conversations with recent partners
 	if detects("grooming") then
 		local conversationBuffer = _conversationBuffer :: ConversationBuffer.ConversationBuffer
+		local senderAge, senderAgeSource = ageOf(player)
 		conversationBuffer:push(channel, {
 			sender = player.Name,
 			senderId = player.UserId,
-			senderAge = ageOf(player),
+			senderAge = senderAge,
+			senderAgeSource = senderAgeSource,
 			text = message,
 			timestamp = os.clock(),
 			channel = channel,
