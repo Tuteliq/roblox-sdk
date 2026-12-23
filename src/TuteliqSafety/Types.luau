@@ -19,8 +19,14 @@ export type ActionConfig = {
 	log: boolean,
 }
 
--- Returns the player's age when the game knows it, or nil.
-export type AgeLookup = (player: Player) -> number?
+-- How an age is known. Only an age of 18 or more that is verified, or sent
+-- with no source, is taken as showing that the player is an adult. An age
+-- under 18 is always used.
+export type AgeSource = "verified" | "estimated" | "self_declared" | "unknown"
+
+-- Returns the player's age when the game knows it, or nil, and optionally how
+-- that age is known.
+export type AgeLookup = (player: Player) -> (number?, AgeSource?)
 
 export type Config = {
 	apiKey: string,
@@ -52,6 +58,7 @@ export type ChatMessage = {
 	sender: string,
 	senderId: number,
 	senderAge: number?,
+	senderAgeSource: AgeSource?,
 	text: string,
 	timestamp: number,
 	channel: string,
@@ -61,12 +68,14 @@ export type ConversationMessage = {
 	sender_role: SenderRole,
 	text: string,
 	sender_age: number?,
+	sender_age_source: AgeSource?,
 }
 
 -- One conversation between two players, ready for grooming analysis.
 export type Conversation = {
 	messages: { ConversationMessage },
 	childAge: number?,
+	childAgeSource: AgeSource?,
 	-- The role each of the two players was sent with, by UserId.
 	roles: { [number]: SenderRole },
 }

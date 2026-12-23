@@ -104,20 +104,23 @@ function ConversationBuffer:getConversation(channel: string, a: number, b: numbe
 	local messages: { Types.ConversationMessage } = {}
 	local roles: { [number]: Types.SenderRole } = {}
 	local childAge: number? = nil
+	local childAgeSource: Types.AgeSource? = nil
 	for _, msg in self:_pairMessages(channel, a, b) do
 		local role = roleFor(msg.senderAge)
 		roles[msg.senderId] = role
 		if role == "child" and (childAge == nil or (msg.senderAge :: number) < childAge) then
 			childAge = msg.senderAge
+			childAgeSource = msg.senderAgeSource
 		end
 		table.insert(messages, {
 			sender_role = role,
 			text = msg.text,
 			sender_age = msg.senderAge,
+			sender_age_source = msg.senderAgeSource,
 		})
 	end
 
-	return { messages = messages, childAge = childAge, roles = roles }
+	return { messages = messages, childAge = childAge, childAgeSource = childAgeSource, roles = roles }
 end
 
 --- Forgets everything a player said, for example when they leave.

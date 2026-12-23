@@ -109,6 +109,72 @@ return {
 		end
 	end,
 
+	["how each age is known is sent with it"] = function()
+		local world = Harness.new()
+		world.respond = function()
+			return { StatusCode = 200, Body = NOTHING }
+		end
+		local sources = { [1] = "verified", [2] = "self_declared" }
+		local TuteliqSafety = world.load()
+		TuteliqSafety.start({
+			apiKey = "tq_test_invented_key",
+			detect = { "grooming" },
+			batchFlushIntervalSeconds = 60,
+			getPlayerAge = function(player)
+				return if player.UserId == 1 then 12 else 34, sources[player.UserId]
+			end,
+		})
+		local child = world.addPlayer("Alpha", 1)
+		local adult = world.addPlayer("Bravo", 2)
+		for n = 1, 3 do
+			say(adult, n)
+			say(child, n)
+		end
+		Harness.settle()
+		TuteliqSafety.stop()
+		local request = world.requestsTo("/api/v1/safety/grooming")[1]
+		Expect.truthy(request, "grooming analysed")
+		Expect.equal(request.body.context.child_age_source, "verified", "child_age_source")
+		for _, message in request.body.messages do
+			local expected = if string.find(message.text, "Alpha", 1, true) then "verified" else "self_declared"
+			Expect.equal(message.sender_age_source, expected, "sender_age_source")
+		end
+	end,
+
+	["an age source is left out without an age, or when it is not one the API knows"] = function()
+		local world = Harness.new()
+		world.respond = function()
+			return { StatusCode = 200, Body = NOTHING }
+		end
+		local TuteliqSafety = world.load()
+		TuteliqSafety.start({
+			apiKey = "tq_test_invented_key",
+			detect = { "grooming" },
+			batchFlushIntervalSeconds = 60,
+			getPlayerAge = function(player)
+				if player.UserId == 1 then
+					return 12, "guessed"
+				end
+				return nil, "verified"
+			end,
+		})
+		local child = world.addPlayer("Alpha", 1)
+		local other = world.addPlayer("Bravo", 2)
+		for n = 1, 3 do
+			say(other, n)
+			say(child, n)
+		end
+		Harness.settle()
+		TuteliqSafety.stop()
+		local request = world.requestsTo("/api/v1/safety/grooming")[1]
+		Expect.truthy(request, "grooming analysed")
+		Expect.equal(request.body.context.child_age, 12, "child_age")
+		Expect.equal(request.body.context.child_age_source, nil, "child_age_source")
+		for _, message in request.body.messages do
+			Expect.equal(message.sender_age_source, nil, "sender_age_source")
+		end
+	end,
+
 	["a grooming hit mutes the adult it is attributed to, never the child"] = function()
 		local world = Harness.new()
 		world.respond = groomingHit({ secrecy_request = { "adult" } })
